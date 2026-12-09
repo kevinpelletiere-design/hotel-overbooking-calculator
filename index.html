@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hotel Overbooking Decision Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a revenue manager's working tool, calm and exact, like a night-audit sheet.
+   IDEA: the front-desk booking ledger for one night: rooms, bookings, the buffer to sell.
+   PICTURE: the live recommendation drawn large beside the inputs, with the cost curve under it.
+   COLOUR and TYPE: hotel-lobby burgundy band, white sheet, brass for the recommended limit; Manrope + Inter.
+   LAYOUT: band with title; inputs left, result + chart right; strategy comparison; evidence band. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#141017);--sheet:light-dark(#f7f4f5,#1d171f);--ink:light-dark(#1b1620,#efe9ee);
+--mute:light-dark(#5d5560,#b3a9b2);--line:light-dark(#e3dde1,#352c37);--band:light-dark(#5b1a32,#3a1222);
+--bandink:#fff6f8;--brass:light-dark(#a8740f,#e0b04a);--slate:light-dark(#6b7280,#9aa1ad);--curve:light-dark(#5b1a32,#e6a3ba);
+--warn:light-dark(#9a3412,#fdba74)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:Manrope,Inter,sans-serif}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--band);color:var(--bandink);padding-bottom:clamp(24px,3vw,40px)}
+header h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;margin:0 0 10px;font-weight:800;text-wrap:balance}
+header p{margin:0;max-width:68ch;opacity:.88}
+header .tag{font-size:14px;opacity:.75;margin-bottom:14px}
+.main{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:22px}
+fieldset{border:0;margin:0 0 18px;padding:0}
+legend,label{font-weight:600;font-size:14px;display:block;margin-bottom:6px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{font:600 16px Inter,sans-serif;min-height:44px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--band);color:var(--bandink)}
+.f{margin-bottom:18px}
+.f small{display:block;color:var(--mute);font-size:13px;margin-top:4px}
+.err{display:block;color:var(--warn);font-size:13px;font-weight:600;margin-top:4px}.err:empty{display:none}
+input[aria-invalid=true]{border-color:var(--warn);border-width:2px}
+.opt{font-weight:500;color:var(--mute)}
+.range{font-size:13px;color:var(--mute);margin-top:12px;max-width:62ch}
+.why{background:var(--sheet);border-left:3px solid var(--brass);padding:12px 16px;border-radius:0 10px 10px 0;margin:0 0 18px;max-width:80ch;font-size:15px}
+input[type=number]{width:100%;font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--band);min-height:44px}
+:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.slidehead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.slidehead output{font:800 22px Manrope,sans-serif;white-space:nowrap}
+.ticks{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.reset{font:600 14px Inter,sans-serif;background:none;border:1px solid var(--line);color:var(--ink);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+.hero{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-end;margin-bottom:18px}
+.hero .big{font-size:clamp(56px,9vw,96px);line-height:.95;font-weight:800;color:var(--brass)}
+.hero .lbl{font:700 20px Manrope,sans-serif;max-width:34ch;line-height:1.25}
+.hero .sub{color:var(--mute);font-size:15px;margin-top:4px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr));gap:12px;margin-bottom:18px}
+.kpi{border-top:2px solid var(--line);padding-top:8px}
+.kpi b{display:block;font:800 26px Manrope,sans-serif;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mute)}
+.act{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 14px}
+.act div{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--sheet)}
+.act b{display:block;font:800 30px Manrope,sans-serif;white-space:nowrap}
+.act span{display:block;font-size:14px;font-weight:600}.act small{display:block;font-size:13px;color:var(--mute)}
+.limit{font-size:14px;color:var(--ink);border-left:3px solid var(--slate);padding:6px 12px;margin:0 0 14px;max-width:80ch}
+.near{font-size:14px;color:var(--mute);margin:0 0 14px}
+.grp{font:700 14px Manrope,Inter,sans-serif;margin:0 0 6px}
+.note{color:var(--warn);font-size:14px;font-weight:600;margin:0 0 14px}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:8px;white-space:nowrap;opacity:0;transition:opacity .1s}
+.figcap{font-size:13px;color:var(--mute);margin:6px 0 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin:0 0 6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+h2{font-size:clamp(22px,2.6vw,30px);line-height:1.1;margin:0 0 6px;text-wrap:balance}
+.lead{color:var(--mute);margin:0 0 18px;max-width:70ch}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.barcell{width:34%}
+.bar{height:12px;border-radius:0 4px 4px 0;background:var(--slate)}
+.bar.rec{background:var(--brass)}
+tr.best td:first-child{font-weight:700}
+.evid{background:var(--sheet);border-top:1px solid var(--line)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.champ{background:var(--band);color:var(--bandink);border-radius:999px;font-size:12px;font-weight:600;padding:2px 8px;margin-left:6px;white-space:nowrap}
+details{margin-top:22px;font-size:15px;border:1px solid var(--line);border-radius:12px;padding:4px 18px;background:var(--bg)}
+summary{cursor:pointer;font:700 18px Manrope,Inter,sans-serif;min-height:52px;display:flex;align-items:center;gap:10px;list-style:none}
+summary .u{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+summary::-webkit-details-marker{display:none}summary::before{content:"▸";color:var(--brass);text-decoration:none;display:inline-block;transition:transform .15s}details[open] summary::before{transform:rotate(90deg)}
+summary small{font:400 14px Inter,sans-serif;color:var(--mute);text-decoration:none}
+details ul{padding-left:20px}
+footer{font-size:13px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.barcell{display:none}.act b{font-size:26px}}
+@media(max-width:900px){.stack .barcell{display:none}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:10em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:9.5em;margin-inline-start:-10em;white-space:normal;color:var(--mute)}.stack td:first-child{padding-inline-start:0;font-weight:700}.stack td:first-child::before{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>Hotel Overbooking Decision Calculator</h1>
+  <p>How many extra rooms should you sell tonight? Enter your hotel and booking mix; the calculator uses cancellation rates from a tuned Gradient Boosting model and finds the booking limit with the lowest expected cost.</p>
+</div></header>
+
+<section class="band"><div class="wrap main">
+  <form class="card" id="form" aria-label="Inputs">
+    <fieldset><legend>Hotel type</legend>
+      <div class="seg" role="group">
+        <button type="button" id="h-city" aria-pressed="true">City</button>
+        <button type="button" id="h-resort" aria-pressed="false">Resort</button>
+      </div>
+    </fieldset>
+    <div class="f"><label for="rooms">Total room capacity</label><input id="rooms" type="number" inputmode="numeric" min="1" max="1500" step="1" value="200" required aria-describedby="rooms-h rooms-e"><small id="rooms-h">All rooms in the hotel, not just unbooked ones. Whole number, 1 to 1,500.</small><span class="err" id="rooms-e" role="alert"></span></div>
+    <div class="f"><label for="books">Rooms already booked <span class="opt">(optional)</span></label><input id="books" type="number" inputmode="numeric" min="0" max="3000" step="1" value="180" aria-describedby="books-h books-e"><small id="books-h">Whole number, 0 to 2× total room capacity. Used only to show how many additional bookings to accept; it does not change the recommended booking limit.</small><span class="err" id="books-e" role="alert"></span></div>
+    <div class="f"><label for="ota">Booked through online travel agencies (%)</label><input id="ota" type="number" inputmode="numeric" min="0" max="100" step="1" value="58" required aria-describedby="ota-h ota-e"><small id="ota-h">Whole number, 0 to 100. Validation sample: City 58%, Resort 44%.</small><span class="err" id="ota-e" role="alert"></span></div>
+    <div class="f"><label for="lead">Booked more than three months ahead (%)</label><input id="lead" type="number" inputmode="numeric" min="0" max="100" step="1" value="30" required aria-describedby="lead-h lead-e"><small id="lead-h">Lead time over 90 days. Whole number, 0 to 100. Validation sample: City 30%, Resort 31%.</small><span class="err" id="lead-e" role="alert"></span></div>
+    <div class="f">
+      <div class="slidehead"><label for="k">Cost of relocating a guest vs. leaving a room empty</label><output id="kout" for="k">2.0×</output></div>
+      <input id="k" type="range" min="1" max="5" step="0.1" value="2">
+      <div class="ticks"><span>1× same cost</span><span>5× far worse</span></div>
+      <small>Example: a $150 room and a $300 cost to relocate a guest (another hotel, transport, compensation) = 2×. Many hotels set this above 2×.</small>
+    </div>
+    <button type="button" class="reset" id="reset">Reset to sample values</button>
+  </form>
+
+  <div aria-live="polite">
+    <div class="hero">
+      <div><div class="big" id="rX">0</div></div>
+      <div><div class="lbl" id="rXlbl">extra rooms to sell beyond capacity</div><div class="sub" id="rPct"></div></div>
+    </div>
+    <div class="act">
+      <div><span>Total booking limit</span><b id="aL">0</b><small id="aLs"></small></div>
+      <div><span>Additional bookings to accept</span><b id="aM">0</b><small id="aMs"></small></div>
+    </div>
+    <p class="note" id="warn" hidden></p>
+    <p class="limit">Estimates are based on historical data from two Portuguese hotels. Actual cancellation rates and costs may differ. The calculator assumes guests cancel independently of one another; group or event cancellations would make outcomes more variable.</p>
+    <p class="near" id="near"></p>
+    <p class="grp">Your booking mix</p>
+    <div class="kpis">
+      <div class="kpi"><b id="kR">0</b><span>predicted cancellation rate</span></div>
+      <div class="kpi"><b id="kC">0</b><span id="kCl">expected cancellations among rooms already booked</span></div>
+    </div>
+    <p class="grp" id="grpL">At the recommended booking limit</p>
+    <div class="kpis">
+      <div class="kpi"><b id="kE">0</b><span>expected empty rooms</span></div>
+      <div class="kpi"><b id="kW">0</b><span>expected relocated guests</span></div>
+      <div class="kpi"><b id="kP">0</b><span>chance of relocating at least one guest</span></div>
+    </div>
+    <div class="legend"><span><i style="background:var(--curve)"></i>Estimated relative cost</span><span><i style="background:var(--brass);opacity:.3;border-radius:2px"></i>Within 5% of lowest</span><span><i style="background:var(--brass)"></i>Recommended</span><span><i style="background:var(--slate)"></i>Flat 25% benchmark</span></div>
+    <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Estimated relative cost by number of extra rooms sold"></svg><div class="tip" id="tip"></div></div>
+    <p class="figcap">Estimated relative cost (1 = the cost of one empty room) for each number of extra rooms sold beyond capacity. The shaded band covers limits within 5% of the lowest cost. Hover to read values.</p>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2 id="cmpTitle">Strategy comparison</h2>
+  <p class="lead">Each strategy sets a booking limit for the night. The flat 25% buffer is a simple comparison benchmark, not an industry standard. Estimated cost counts each empty room as 1 and each relocated guest as the slider value; all figures are model estimates, not guaranteed outcomes.</p>
+  <p class="why" id="why"></p>
+  <table class="stack" id="cmp">
+    <thead><tr><th>Strategy</th><th class="n">Booking limit</th><th class="n">Overbooking</th><th class="n">Chance of relocating anyone</th><th class="n">Empty rooms</th><th class="n">Relocated guests</th><th class="n">Estimated relative cost</th><th class="barcell"></th></tr></thead>
+    <tbody></tbody>
+  </table>
+</div></section>
+
+<section class="band evid"><div class="wrap">
+  <h2>The research behind the numbers</h2>
+  <p class="lead">87,396 de-duplicated bookings from two Portuguese hotels (2015–2016 for training; 2017 held back as a sealed test set). All models were compared on the same five cross-validation folds of the training data. These are cross-validation results; no final test-set results are reported here.</p>
+  <div class="grid2">
+    <div>
+      <h3>Five-fold cross-validation ROC-AUC (2015–2016 training data)</h3>
+      <table>
+        <thead><tr><th>Model</th><th class="n">ROC-AUC</th><th class="barcell"></th></tr></thead>
+        <tbody id="models"></tbody>
+      </table>
+      <p class="figcap">Gradient Boosting folds: 0.918, 0.919, 0.912, 0.913, 0.917 (mean 0.916, approx. 95% interval 0.912–0.920, descriptive). At the baseline's detection rate it raised about half as many false alarms as logistic regression (95 vs. 188 per 1,000 bookings).</p>
+    </div>
+    <div>
+      <h3>What the model relies on most</h3>
+      <table>
+        <thead><tr><th>Feature</th><th class="n">Drop in ROC-AUC when shuffled</th><th class="barcell"></th></tr></thead>
+        <tbody id="feats"></tbody>
+      </table>
+      <p class="figcap">Permutation importance on validation data. This shows model reliance, not cause and effect. Market segment and lead time drive the two booking-mix inputs above.</p>
+    </div>
+  </div>
+  <details>
+    <summary><span class="u">How the calculator works</span> <small>method, assumptions and limits</small></summary>
+    <p>We scored 2,000 randomly sampled validation bookings with the Gradient Boosting model and averaged its predicted cancellation probability within eight segments: hotel type × online travel agency or not × lead time over 90 days or not. Because the model was trained with balanced class weights, its raw scores run high (average 0.33 vs. 0.25 actual), so each hotel's segment averages are scaled to match that hotel's actual cancellation rate in the sample.</p>
+    <table><thead><tr><th>Segment rate used</th><th class="n">City</th><th class="n">Resort</th></tr></thead><tbody id="cells"></tbody></table>
+    <p>Your two percentages mix the four segments for your hotel. The two percentages are treated as independent of each other, which the sample supports: about 30% of bookings were made more than 90 days ahead whether or not they came through an online travel agency. The number of guests who show up is modeled as binomial, which assumes each booking cancels independently of the others. For every possible booking limit the calculator computes expected empty rooms, expected relocated guests and the chance of relocating at least one guest, then recommends the limit with the lowest expected cost.</p>
+    <p><strong>Hotel type</strong> changes the recommendation: with the same inputs (200 rooms of capacity, 58% online travel agency, 30% booked more than three months ahead, 2×), a City hotel gets 72 extra rooms and a Resort 61, because Resort bookings cancel less often within the same segment. Booking mix matters more: moving both percentages from 0% to 100% changes a City recommendation from 31 to 129 extra rooms.</p>
+    <p><strong>Limits</strong></p>
+    <ul>
+      <li>Cancellations are assumed to be independent. Group bookings and events can cancel together, so real nights vary more than the model expects; the recommendation may be somewhat aggressive and the estimated savings over the flat 25% benchmark somewhat high.</li>
+      <li>New bookings are assumed to have the same mix as current ones, and the hotel is assumed to be able to sell up to the limit.</li>
+      <li>Data come from two hotels in Portugal (2015–2016). Cancellation rates rose from 25% to 32% in 2017, and the sealed 2017 test has not yet been run, so treat recommendations as decision support rather than a guarantee. Feature importance shows what the model relies on, not cause and effect.</li>
+    </ul>
+  </details>
+</div></section>
+
+<footer class="band"><div class="wrap">Data: Antonio, de Almeida &amp; Nunes (2019), Hotel booking demand datasets. Model: scikit-learn HistGradientBoostingClassifier.</div></footer>
+
+<script>
+{
+const RATES={city:{n0:0.1466,n1:0.2514,o0:0.3282,o1:0.4040},resort:{n0:0.1374,n1:0.1537,o0:0.2722,o1:0.4270}};
+const DEF={city:{ota:58,lead:30},resort:{ota:44,lead:31}};
+const MODELS=[["Logistic Regression (baseline)",0.844],["Random Forest",0.912],["Gradient Boosting",0.916,1]];
+const FEATS=[["Country",0.1296],["Market segment",0.0833],["Car parking spaces",0.0824],["Lead time",0.0717],["Special requests",0.0567],["Average daily rate",0.0525],["Customer type",0.0279],["Previous cancellations",0.0181]];
+const $=id=>document.getElementById(id);
+let hotel="city", last=null;
+const fmt=(x,d=1)=>x.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+
+$("models").innerHTML=MODELS.map(([m,v,c])=>`<tr><td>${m}${c?'<span class="champ">Champion</span>':''}</td><td class="n">${v.toFixed(3)}</td><td class="barcell"><div class="bar${c?' rec':''}" style="width:${((v-0.5)/0.5*100).toFixed(1)}%"></div></td></tr>`).join("");
+$("feats").innerHTML=FEATS.map(([f,v])=>`<tr><td>${f}</td><td class="n">${v.toFixed(3)}</td><td class="barcell"><div class="bar" style="width:${(v/0.1296*100).toFixed(1)}%"></div></td></tr>`).join("");
+const lab={n0:"Not online travel agency, booked ≤ 90 days ahead",n1:"Not online travel agency, booked > 90 days ahead",o0:"Online travel agency, booked ≤ 90 days ahead",o1:"Online travel agency, booked > 90 days ahead"};
+$("cells").innerHTML=Object.keys(lab).map(k=>`<tr><td>${lab[k]}</td><td class="n">${(RATES.city[k]*100).toFixed(1)}%</td><td class="n">${(RATES.resort[k]*100).toFixed(1)}%</td></tr>`).join("");
+
+function lgamma(z){const g=7,c=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  z-=1;let x=c[0];for(let i=1;i<g+2;i++)x+=c[i]/(z+i);const t=z+g+0.5;return 0.5*Math.log(2*Math.PI)+(z+0.5)*Math.log(t)-t+Math.log(x);}
+function outcome(L,R,q){ // shows ~ Binomial(L,q)
+  if(L<=0)return{e:R,w:0,pw:0};
+  const lq=Math.log(q),lp=Math.log(1-q),lgL=lgamma(L+1),mu=L*q,sd=Math.sqrt(L*q*(1-q));
+  const lo=Math.max(0,Math.floor(mu-9*sd-3)),hi=Math.min(L,Math.ceil(mu+9*sd+3));
+  let e=0,w=0,pw=0,tot=0;
+  for(let s=lo;s<=hi;s++){const P=q>=1?(s===L?1:0):Math.exp(lgL-lgamma(s+1)-lgamma(L-s+1)+s*lq+(L-s)*lp);tot+=P;if(s<R)e+=(R-s)*P;else{w+=(s-R)*P;if(s>R)pw+=P;}}
+  return{e:e/tot,w:w/tot,pw:pw/tot};
+}
+const FIELDS={rooms:{min:()=>1,max:()=>1500,req:true,def:200,name:"Total room capacity",unit:"rooms"},
+  books:{min:()=>0,max:()=>2*fieldVal("rooms"),req:false,name:"Rooms already booked",unit:"bookings"},
+  ota:{min:()=>0,max:()=>100,req:true,def:58,name:"Online travel agency share",unit:"%"},
+  lead:{min:()=>0,max:()=>100,req:true,def:30,name:"Long-lead share",unit:"%"}};
+// Returns the value the calculator uses; shows a message when the typed value is invalid.
+function fieldVal(id,show){
+  const f=FIELDS[id],el=$(id),raw=el.value.trim(),lo=f.min(),hi=f.max();let v,msg="";
+  if(raw===""){if(f.req){v=f.def;msg=`Required. Using ${v.toLocaleString()} until you enter a value.`}else v=null;}
+  else{const n=Number(raw);
+    if(!isFinite(n)){v=f.def??lo;msg="Enter a number.";}
+    else{v=Math.round(n);if(v!==n)msg=`Whole numbers only. Using ${v.toLocaleString()}.`;
+      if(v<lo){v=lo;msg=`Minimum is ${lo.toLocaleString()}. Using ${lo.toLocaleString()}.`}
+      if(v>hi){v=hi;msg=`Maximum is ${hi.toLocaleString()}${id==="books"?" (2× total room capacity)":""}. Using ${hi.toLocaleString()}.`}}}
+  if(show){$(id+"-e").textContent=msg;el.setAttribute("aria-invalid",msg?"true":"false");}
+  return v;
+}
+function read(){
+  const Rm=fieldVal("rooms",true),B=fieldVal("books",true),a=fieldVal("ota",true)/100,b=fieldVal("lead",true)/100;
+  const k=clamp(+$("k").value||2,1,5),r=RATES[hotel];
+  const p=(1-a)*(1-b)*r.n0+(1-a)*b*r.n1+a*(1-b)*r.o0+a*b*r.o1;
+  return{R:Rm,B,p,k};
+}
+function compute(){
+  const {R,B,p,k}=read(),q=1-p;
+  $("kout").textContent=k.toFixed(1)+"×";
+  const maxX=Math.max(Math.ceil(R*0.6),Math.ceil(R*p/q*1.6)+5,Math.ceil(R*0.25)+5);
+  const curve=[];let best=null;
+  for(let x=0;x<=maxX;x++){const o=outcome(R+x,R,q),c=o.e+k*o.w;curve.push({x,c,e:o.e,w:o.w,pw:o.pw});if(!best||c<best.c-1e-9)best=curve[x];}
+  const flatX=Math.round(R*0.25),flat=curve[flatX],none=curve[0];
+  const near=curve.filter(d=>d.c<=best.c*1.05),nlo=near[0].x,nhi=near[near.length-1].x;
+  const L=R+best.x,pct=x=>Math.round(x/R*100)+"%",chance=v=>v<0.005?"<1%":Math.round(v*100)+"%";
+  $("rX").textContent=best.x;
+  $("rXlbl").textContent=`${best.x===1?"extra room":"extra rooms"} to sell beyond capacity`;
+  $("rPct").textContent=`${pct(best.x)} of total room capacity`;
+  $("aL").textContent=L.toLocaleString();$("aLs").textContent=`${R.toLocaleString()} rooms + ${best.x.toLocaleString()} extra`;
+  const w=$("warn");w.hidden=true;
+  if(B===null){$("aM").textContent="–";$("aMs").textContent="Enter rooms already booked to see this";$("kC").textContent="–";$("kCl").textContent="expected cancellations among rooms already booked (enter rooms already booked)";}
+  else{const more=L-B;$("aM").textContent=Math.max(more,0).toLocaleString();
+    $("aMs").textContent=more>=0?`booking limit ${L.toLocaleString()} − ${B.toLocaleString()} already booked`:`already ${(-more).toLocaleString()} over the limit`;
+    if(more<0){w.hidden=false;w.textContent=`Rooms already booked exceed the recommended booking limit by ${-more}. Stop selling and consider confirming high-risk reservations.`}
+    $("kC").textContent=fmt(B*p);$("kCl").textContent=`expected cancellations among the ${B.toLocaleString()} rooms already booked`;}
+  $("near").textContent=nhi>nlo?`Any limit from ${nlo} to ${nhi} extra rooms has an estimated cost within 5% of the lowest.`:"";
+  $("grpL").textContent=`At the recommended booking limit of ${L.toLocaleString()}`;
+  $("kR").textContent=(p*100).toFixed(1)+"%";$("kE").textContent=fmt(best.e);$("kW").textContent=fmt(best.w);
+  $("kP").textContent=chance(best.pw);
+  const why=$("why");
+  if(best.x>flatX)why.textContent=`Why the recommended booking limit is higher than the flat 25% buffer here: at a ${(p*100).toFixed(1)}% cancellation rate, about ${Math.round(none.e)} of ${R.toLocaleString()} rooms would sit empty with no overbooking. A 25% buffer (${flatX} rooms) still leaves about ${fmt(flat.e)} empty, with a ${chance(flat.pw)} chance of relocating anyone.`;
+  else if(best.x<flatX)why.textContent=`Why the recommended booking limit is lower than the flat 25% buffer here: at a ${(p*100).toFixed(1)}% cancellation rate, a 25% buffer (${flatX} rooms) would relocate about ${fmt(flat.w)} guests on average, with a ${chance(flat.pw)} chance of relocating at least one.`;
+  else why.textContent=`At a ${(p*100).toFixed(1)}% cancellation rate, the recommended booking limit matches the flat 25% buffer.`;
+  const rows=[["Recommended booking limit",best,1],["Flat 25% buffer (benchmark)",flat],["No overbooking",none]];
+  const maxC=Math.max(...rows.map(r=>r[1].c));
+  $("cmp").querySelector("tbody").innerHTML=rows.map(([n,o,rec])=>{
+    const vs=best.c>0?`+${Math.round((o.c/best.c-1)*100)}% vs. recommended`:"";
+    return `<tr class="${rec?'best':''}"><td>${n}</td><td class="n">${(R+o.x).toLocaleString()}</td><td class="n">${pct(o.x)}</td><td class="n">${chance(o.pw)}</td><td class="n">${fmt(o.e)}</td><td class="n">${fmt(o.w)}</td><td class="n">${fmt(o.c)}<br><small style="color:var(--mute)">${rec?"lowest estimated cost":vs}</small></td><td class="barcell"><div class="bar${rec?' rec':''}" style="width:${maxC?(o.c/maxC*100).toFixed(1):0}%"></div></td></tr>`}).join("");
+  const sav=flat.c-best.c;
+  $("cmpTitle").textContent=sav>0.05?`The recommended booking limit has ${(n=>/^(8|11|18)/.test(String(n))?"an":"a")(Math.round(sav/flat.c*100))} ${Math.round(sav/flat.c*100)}% lower estimated cost than a flat 25% buffer`:`For this hotel, the recommended booking limit and a flat 25% buffer have about the same estimated cost`;
+  last={curve,best,flatX,R,nlo,nhi};draw();
+}
+const svg=$("chart"),tip=$("tip");
+function draw(){
+  if(!last)return;const {best,flatX,nlo,nhi}=last;const curve=last.curve.slice(0,Math.min(last.curve.length,Math.max(Math.ceil(Math.max(best.x,flatX)*1.5)+4,10)));
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const narrow=W<520,m={l:narrow?40:52,r:14,t:14,b:narrow?34:42},iw=W-m.l-m.r,ih=H-m.t-m.b;
+  const xs=curve.length-1,ymax=Math.max(...curve.map(d=>d.c))*1.05||1;
+  const X=x=>m.l+x/xs*iw,Y=c=>m.t+ih-(c/ymax)*ih;
+  const nt=narrow?3:5,yt=[...Array(nt+1)].map((_,i)=>ymax/nt*i),xt=[...Array(narrow?4:6)].map((_,i,a)=>Math.round(xs/(a.length-1)*i));
+  const path=curve.map((d,i)=>(i?"L":"M")+X(d.x).toFixed(1)+" "+Y(d.c).toFixed(1)).join("");
+  const mk=(d,col,txt,right)=>`<line x1="${X(d.x)}" x2="${X(d.x)}" y1="${m.t}" y2="${m.t+ih}" stroke="${col}" stroke-dasharray="3 4" stroke-width="1.5"/><circle cx="${X(d.x)}" cy="${Y(d.c)}" r="6" fill="${col}" stroke="var(--bg)" stroke-width="2"/><text x="${X(d.x)+(right?8:-8)}" y="${m.t+(right?14:34)}" font-size="13" fill="var(--ink)" text-anchor="${right?'start':'end'}" font-weight="600">${txt}</text>`;
+  const same=best.x===flatX;
+  svg.innerHTML=`<g font-size="12" fill="var(--mute)">${yt.map(v=>`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l-8}" y="${Y(v)+4}" text-anchor="end">${v===0?0:v<10?v.toFixed(1):Math.round(v)}</text>`).join("")}
+  ${xt.map(v=>`<text x="${X(v)}" y="${H-m.b+18}" text-anchor="middle">${v}</text>`).join("")}
+  <text x="${m.l+iw/2}" y="${H-4}" text-anchor="middle">${narrow?"Extra rooms":"Extra rooms sold beyond capacity"}</text></g>
+  <rect x="${X(nlo)-3}" y="${m.t}" width="${Math.max(6,X(nhi)-X(nlo)+6)}" height="${ih}" fill="var(--brass)" opacity=".13"/>
+  <path d="${path}" fill="none" stroke="var(--curve)" stroke-width="2.5" stroke-linejoin="round"/>
+  ${same?"":mk(curve[flatX],"var(--slate)","Flat 25% benchmark",flatX>best.x)}${mk(best,"var(--brass)",same?"Recommended = flat 25% benchmark":"Recommended",best.x>=flatX)}
+  <line id="hx" y1="${m.t}" y2="${m.t+ih}" stroke="var(--mute)" opacity="0"/><circle id="hd" r="5" fill="var(--curve)" stroke="var(--bg)" stroke-width="2" opacity="0"/>
+  <rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" id="hit"/>`;
+  const hit=svg.querySelector("#hit"),hx=svg.querySelector("#hx"),hd=svg.querySelector("#hd");
+  const move=ev=>{const r=svg.getBoundingClientRect(),px=(ev.touches?ev.touches[0].clientX:ev.clientX)-r.left;
+    const i=clamp(Math.round((px-m.l)/iw*xs),0,xs),d=curve[i];
+    hx.setAttribute("x1",X(d.x));hx.setAttribute("x2",X(d.x));hx.setAttribute("opacity",1);hd.setAttribute("cx",X(d.x));hd.setAttribute("cy",Y(d.c));hd.setAttribute("opacity",1);
+    tip.innerHTML=`<b>+${d.x} extra rooms (${Math.round(d.x/last.R*100)}%)</b> · estimated cost ${fmt(d.c)}<br>${fmt(d.e)} empty · ${fmt(d.w)} relocated · ${Math.round(d.pw*100)}% chance of any`;
+    tip.style.opacity=1;const tx=X(d.x)+12,tw=tip.offsetWidth;tip.style.left=(tx+tw>W?X(d.x)-tw-12:tx)+"px";tip.style.top=(m.t+4)+"px";};
+  const out=()=>{tip.style.opacity=0;hx.setAttribute("opacity",0);hd.setAttribute("opacity",0)};
+  hit.addEventListener("mousemove",move);hit.addEventListener("touchmove",move,{passive:true});hit.addEventListener("mouseleave",out);hit.addEventListener("touchend",out);
+}
+const chartObs=new ResizeObserver(draw);chartObs.observe(svg);
+function setHotel(h,resetMix){
+  const prev=DEF[hotel],o=+$("ota").value,l=+$("lead").value;
+  if(h!==hotel&&o===prev.ota&&l===prev.lead)resetMix=true; // still on the old hotel's sample mix: load the new one
+  hotel=h;$("h-city").setAttribute("aria-pressed",h==="city");$("h-resort").setAttribute("aria-pressed",h==="resort");
+  if(resetMix){$("ota").value=DEF[h].ota;$("lead").value=DEF[h].lead;}compute();save();}
+function save(){try{localStorage.setItem("overbooking-calc",JSON.stringify({hotel,rooms:$("rooms").value,books:$("books").value,ota:$("ota").value,lead:$("lead").value,k:$("k").value}))}catch(e){}}
+$("h-city").addEventListener("click",()=>setHotel("city",false));
+$("h-resort").addEventListener("click",()=>setHotel("resort",false));
+["rooms","books","ota","lead","k"].forEach(id=>$(id).addEventListener("input",()=>{compute();save();}));
+// On leaving a field, replace an invalid entry with the value actually used.
+Object.keys(FIELDS).forEach(id=>$(id).addEventListener("change",()=>{const v=fieldVal(id,false);
+  const raw=$(id).value.trim();if(raw===""&&!FIELDS[id].req)return;
+  if(String(v)!==raw){$(id).value=v;}compute();save();}));
+$("rooms").addEventListener("change",()=>{const b=$("books");if(b.value.trim()!==""&&+b.value>2*fieldVal("rooms")){b.value=2*fieldVal("rooms");compute();save();}});
+$("form").addEventListener("submit",e=>e.preventDefault());
+$("reset").addEventListener("click",()=>{$("rooms").value=200;$("books").value=180;$("k").value=2;setHotel(hotel,true);});
+try{const s=JSON.parse(localStorage.getItem("overbooking-calc")||"null");if(s){["rooms","books","ota","lead","k"].forEach(id=>{if(s[id]!=null)$(id).value=s[id]});hotel=s.hotel==="resort"?"resort":"city";}}catch(e){}
+setHotel(hotel,false);
+}
+</script>
+</body>
+</html>
